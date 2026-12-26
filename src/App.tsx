@@ -1,19 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
+import type { Marketplace } from './data/searchProducts'
 import './App.css'
 
-type Marketplace = 'Wildberries' | 'Ozon' | 'Яндекс Маркет' | 'DNS'
-
-type Product = {
-  id: number
-  name: string
-  marketplace: Marketplace
-  price: number
-  emoji: string
-  color: string
-}
-
 const marketplaces: Marketplace[] = ['Wildberries', 'Ozon', 'Яндекс Маркет', 'DNS']
+const popularQueries = [
+  'Наушники',
+  'Смартфон',
+  'Кроссовки',
+  'Кофемашина',
+  'Ноутбук',
+  'Чайник',
+]
 
 const searchUrls: Record<Marketplace, (query: string) => string> = {
   Wildberries: (query) => `https://www.wildberries.ru/catalog/0/search.aspx?search=${encodeURIComponent(query)}`,
@@ -21,21 +19,6 @@ const searchUrls: Record<Marketplace, (query: string) => string> = {
   'Яндекс Маркет': (query) => `https://market.yandex.ru/search?text=${encodeURIComponent(query)}`,
   DNS: (query) => `https://www.dns-shop.ru/search/?q=${encodeURIComponent(query)}`,
 }
-
-const products: Product[] = [
-  { id: 1, name: 'Беспроводные наушники', marketplace: 'Wildberries', price: 3490, emoji: '🎧', color: '#ffe2ef' },
-  { id: 2, name: 'Рюкзак городской', marketplace: 'Wildberries', price: 2890, emoji: '🎒', color: '#dff7ff' },
-  { id: 3, name: 'Светодиодная лампа', marketplace: 'Wildberries', price: 1190, emoji: '💡', color: '#fff2b8' },
-  { id: 4, name: 'Умные часы', marketplace: 'Ozon', price: 5990, emoji: '⌚', color: '#dff1ff' },
-  { id: 5, name: 'Термокружка', marketplace: 'Ozon', price: 1490, emoji: '☕', color: '#ffe8d6' },
-  { id: 6, name: 'Игровая клавиатура', marketplace: 'Ozon', price: 4290, emoji: '⌨️', color: '#e9ddff' },
-  { id: 7, name: 'Портативная колонка', marketplace: 'Яндекс Маркет', price: 2790, emoji: '🔊', color: '#dcf5e7' },
-  { id: 8, name: 'Электрический чайник', marketplace: 'Яндекс Маркет', price: 2390, emoji: '🫖', color: '#ffe1d8' },
-  { id: 9, name: 'Настольная лампа', marketplace: 'Яндекс Маркет', price: 1890, emoji: '🏮', color: '#fff1bd' },
-  { id: 10, name: 'Игровая мышь', marketplace: 'DNS', price: 2190, emoji: '🖱️', color: '#dcecff' },
-  { id: 11, name: 'SSD накопитель 1 ТБ', marketplace: 'DNS', price: 6790, emoji: '💾', color: '#e6e4ff' },
-  { id: 12, name: 'Монитор 27 дюймов', marketplace: 'DNS', price: 18990, emoji: '🖥️', color: '#daf4f2' },
-]
 
 const marketplaceClass: Record<Marketplace, string> = {
   Wildberries: 'wildberries',
@@ -55,10 +38,6 @@ function readHistory() {
   }
 }
 
-function formatPrice(price: number) {
-  return new Intl.NumberFormat('ru-RU').format(price) + ' ₽'
-}
-
 function App() {
   const [query, setQuery] = useState('')
   const [selectedMarketplaces, setSelectedMarketplaces] = useState<Marketplace[]>(marketplaces)
@@ -70,7 +49,7 @@ function App() {
 
   const suggestions = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
-    const sources = [...history, ...products.map((product) => product.name)]
+    const sources = [...history, ...popularQueries]
     const seen = new Set<string>()
 
     return sources.filter((item) => {
@@ -102,26 +81,12 @@ function App() {
     localStorage.setItem(historyKey, JSON.stringify(next))
   }
 
-  const visibleProducts = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase()
-    return products.filter((product) =>
-      selectedMarketplaces.includes(product.marketplace)
-      && (!normalizedQuery || product.name.toLowerCase().includes(normalizedQuery)),
-    )
-  }, [query, selectedMarketplaces])
-
   const toggleMarketplace = (marketplace: Marketplace) => {
     setSelectedMarketplaces((current) =>
       current.includes(marketplace)
         ? current.filter((item) => item !== marketplace)
         : [...current, marketplace],
     )
-  }
-
-  const openSearch = (marketplace: Marketplace) => {
-    if (!hasQuery) return
-    saveHistory(query.trim())
-    window.open(searchUrls[marketplace](query.trim()), '_blank', 'noopener,noreferrer')
   }
 
   const openSelected = () => {
@@ -189,7 +154,7 @@ function App() {
           <div>
             <p className="eyebrow">Сравнение предложений</p>
             <h1>Найдите товар по лучшей цене</h1>
-            <p className="subtitle">Выберите площадки и сравните тестовые предложения</p>
+            <p className="subtitle">Выберите площадки и продолжите поиск на их сайтах</p>
           </div>
 
           <div className="search-wrap" ref={searchWrapRef}>
@@ -232,14 +197,26 @@ function App() {
 
             <div className="external-searches">
               {marketplaces.map((marketplace) => (
-                <button
-                  type="button"
+                <a
                   key={marketplace}
-                  onClick={() => openSearch(marketplace)}
-                  disabled={!hasQuery}
+                  href={hasQuery ? searchUrls[marketplace](query.trim()) : undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-disabled={!hasQuery}
+                  className={!hasQuery ? 'disabled' : ''}
+                  onClick={(event) => {
+                    if (!hasQuery) {
+                      event.preventDefault()
+                      return
+                    }
+                    saveHistory(query.trim())
+                  }}
+                  onAuxClick={(event) => {
+                    if (event.button === 1 && hasQuery) saveHistory(query.trim())
+                  }}
                 >
                   {externalLabel[marketplace]}
-                </button>
+                </a>
               ))}
               <button type="button" onClick={openSelected} disabled={!hasQuery || selectedMarketplaces.length === 0}>
                 Открыть все выбранные маркетплейсы
@@ -266,30 +243,7 @@ function App() {
           </div>
         </section>
 
-        <section className="catalog">
-          <div className="catalog-heading">
-            <h2>Товары</h2>
-            <span>{visibleProducts.length} предложений</span>
-          </div>
-
-          <div className="product-grid">
-            {visibleProducts.map((product) => (
-              <article className="product-card" key={product.id}>
-                <div className="product-image" style={{ backgroundColor: product.color }}>
-                  <span>{product.emoji}</span>
-                  <b className={`product-market ${marketplaceClass[product.marketplace]}`}>
-                    {product.marketplace}
-                  </b>
-                  <i className="example-badge">пример</i>
-                </div>
-                <div className="product-info">
-                  <h3>{product.name}</h3>
-                  <strong>{formatPrice(product.price)}</strong>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
+        <p className="disclaimer">Сервис не связан с маркетплейсами Wildberries, Ozon, Яндекс Маркет или DNS.</p>
       </main>
     </div>
   )
