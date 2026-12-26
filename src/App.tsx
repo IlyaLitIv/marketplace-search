@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import './App.css'
 
 type Marketplace = 'Wildberries' | 'Ozon' | 'Яндекс Маркет' | 'DNS'
@@ -43,6 +44,17 @@ const marketplaceClass: Record<Marketplace, string> = {
   DNS: 'dns',
 }
 
+const historyKey = 'marketplace-search-history'
+
+function readHistory() {
+  try {
+    const value = JSON.parse(localStorage.getItem(historyKey) ?? '[]')
+    return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string').slice(0, 10) : []
+  } catch {
+    return []
+  }
+}
+
 function formatPrice(price: number) {
   return new Intl.NumberFormat('ru-RU').format(price) + ' ₽'
 }
@@ -50,7 +62,45 @@ function formatPrice(price: number) {
 function App() {
   const [query, setQuery] = useState('')
   const [selectedMarketplaces, setSelectedMarketplaces] = useState<Marketplace[]>(marketplaces)
+  const [history, setHistory] = useState<string[]>(readHistory)
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false)
+  const [activeSuggestion, setActiveSuggestion] = useState(-1)
+  const searchWrapRef = useRef<HTMLDivElement>(null)
   const hasQuery = query.trim().length > 0
+
+  const suggestions = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase()
+    const sources = [...history, ...products.map((product) => product.name)]
+    const seen = new Set<string>()
+
+    return sources.filter((item) => {
+      const normalizedItem = item.toLowerCase()
+      const key = normalizedItem
+      if (seen.has(key) || (normalizedQuery && !normalizedItem.includes(normalizedQuery))) return false
+      seen.add(key)
+      return true
+    }).slice(0, 6)
+  }, [history, query])
+
+  useEffect(() => {
+    const closeOutside = (event: MouseEvent) => {
+      if (!searchWrapRef.current?.contains(event.target as Node)) setSuggestionsOpen(false)
+    }
+    document.addEventListener('mousedown', closeOutside)
+    return () => document.removeEventListener('mousedown', closeOutside)
+  }, [])
+
+  useEffect(() => {
+    setActiveSuggestion(-1)
+  }, [query])
+
+  const saveHistory = (value: string) => {
+    const trimmed = value.trim()
+    if (!trimmed) return
+    const next = [trimmed, ...history.filter((item) => item.toLowerCase() !== trimmed.toLowerCase())].slice(0, 10)
+    setHistory(next)
+    localStorage.setItem(historyKey, JSON.stringify(next))
+  }
 
   const visibleProducts = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
@@ -70,11 +120,13 @@ function App() {
 
   const openSearch = (marketplace: Marketplace) => {
     if (!hasQuery) return
+    saveHistory(query.trim())
     window.open(searchUrls[marketplace](query.trim()), '_blank', 'noopener,noreferrer')
   }
 
   const openSelected = () => {
     if (!hasQuery) return
+    saveHistory(query.trim())
 
     selectedMarketplaces.forEach((marketplace) => {
       const link = document.createElement('a')
@@ -85,6 +137,35 @@ function App() {
       link.click()
       link.remove()
     })
+  }
+
+  const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Escape') {
+      setSuggestionsOpen(false)
+      setActiveSuggestion(-1)
+      return
+    }
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setSuggestionsOpen(true)
+      setActiveSuggestion((current) => suggestions.length ? (current + 1) % suggestions.length : -1)
+      return
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setSuggestionsOpen(true)
+      setActiveSuggestion((current) => suggestions.length ? (current <= 0 ? suggestions.length - 1 : current - 1) : -1)
+      return
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      const chosen = activeSuggestion >= 0 ? suggestions[activeSuggestion] : query.trim()
+      if (!chosen) return
+      setQuery(chosen)
+      saveHistory(chosen)
+      setSuggestionsOpen(false)
+      setActiveSuggestion(-1)
+    }
   }
 
   const externalLabel: Record<Marketplace, string> = {
@@ -111,16 +192,43 @@ function App() {
             <p className="subtitle">Выберите площадки и сравните тестовые предложения</p>
           </div>
 
-          <div className="search-wrap">
+          <div className="search-wrap" ref={searchWrapRef}>
             <form className="search" onSubmit={(event) => event.preventDefault()}>
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
+                onFocus={() => setSuggestionsOpen(true)}
+                onKeyDown={handleSearchKeyDown}
                 placeholder="Что хотите найти?"
                 aria-label="Поиск товаров"
+                role="combobox"
+                aria-expanded={suggestionsOpen}
+                aria-controls="search-suggestions"
+                aria-autocomplete="list"
               />
               <button type="submit">Найти</button>
             </form>
+            {suggestionsOpen && suggestions.length > 0 && (
+              <div className="search-suggestions" id="search-suggestions" role="listbox">
+                {suggestions.map((suggestion, index) => (
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={activeSuggestion === index}
+                    className={activeSuggestion === index ? 'active' : ''}
+                    key={suggestion}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      setQuery(suggestion)
+                      setSuggestionsOpen(false)
+                      setActiveSuggestion(-1)
+                    }}
+                  >
+                    {suggestion}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <div className="external-searches">
               {marketplaces.map((marketplace) => (

@@ -74,6 +74,7 @@ h1 {
 }
 
 .search-wrap {
+  position: relative;
   max-width: 820px;
 }
 
@@ -109,6 +110,35 @@ h1 {
   font-weight: 800;
   cursor: pointer;
 }
+
+.search-suggestions {
+  position: absolute;
+  z-index: 20;
+  top: 68px;
+  left: 0;
+  right: 0;
+  display: grid;
+  overflow: hidden;
+  border: 1px solid #ebe8ef;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 14px 30px rgba(53,32,117,.22);
+}
+
+.search-suggestions button {
+  border: 0;
+  border-bottom: 1px solid #f1eff4;
+  padding: 11px 16px;
+  color: #211e29;
+  background: white;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.search-suggestions button:last-child { border-bottom: 0; }
+.search-suggestions button:hover,
+.search-suggestions button.active { background: #f4f0ff; }
 
 .external-searches {
   display: flex;
