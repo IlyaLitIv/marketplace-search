@@ -38,14 +38,20 @@ function readHistory() {
   }
 }
 
+function readQueryFromUrl() {
+  return new URLSearchParams(window.location.search).get('q') ?? ''
+}
+
 function App() {
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(readQueryFromUrl)
   const [selectedMarketplaces, setSelectedMarketplaces] = useState<Marketplace[]>(marketplaces)
   const [history, setHistory] = useState<string[]>(readHistory)
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const [activeSuggestion, setActiveSuggestion] = useState(-1)
+  const [blockedMarketplaces, setBlockedMarketplaces] = useState<Marketplace[]>([])
   const searchWrapRef = useRef<HTMLDivElement>(null)
   const hasQuery = query.trim().length > 0
+  const canSearch = hasQuery && selectedMarketplaces.length > 0
 
   const suggestions = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
@@ -73,6 +79,20 @@ function App() {
     setActiveSuggestion(-1)
   }, [query])
 
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    const trimmedQuery = query.trim()
+    if (trimmedQuery) url.searchParams.set('q', trimmedQuery)
+    else url.searchParams.delete('q')
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+  }, [query])
+
+  useEffect(() => {
+    const syncQueryFromUrl = () => setQuery(readQueryFromUrl())
+    window.addEventListener('popstate', syncQueryFromUrl)
+    return () => window.removeEventListener('popstate', syncQueryFromUrl)
+  }, [])
+
   const saveHistory = (value: string) => {
     const trimmed = value.trim()
     if (!trimmed) return
@@ -89,19 +109,28 @@ function App() {
     )
   }
 
-  const openSelected = () => {
-    if (!hasQuery) return
-    saveHistory(query.trim())
+  const openSelected = (searchQuery = query) => {
+    const trimmedQuery = searchQuery.trim()
+    if (!trimmedQuery || selectedMarketplaces.length === 0) return
+
+    saveHistory(trimmedQuery)
+    setBlockedMarketplaces([])
+    const blocked: Marketplace[] = []
 
     selectedMarketplaces.forEach((marketplace) => {
-      const link = document.createElement('a')
-      link.href = searchUrls[marketplace](query.trim())
-      link.target = '_blank'
-      link.rel = 'noopener noreferrer'
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
+      const openedWindow = window.open(searchUrls[marketplace](trimmedQuery), '_blank')
+      if (openedWindow) {
+        try {
+          openedWindow.opener = null
+        } catch {
+          // Cross-origin navigation can restrict opener access in some browsers.
+        }
+      } else {
+        blocked.push(marketplace)
+      }
     })
+
+    if (blocked.length > 0) setBlockedMarketplaces(blocked)
   }
 
   const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -130,6 +159,7 @@ function App() {
       saveHistory(chosen)
       setSuggestionsOpen(false)
       setActiveSuggestion(-1)
+      openSelected(chosen)
     }
   }
 
@@ -158,7 +188,10 @@ function App() {
           </div>
 
           <div className="search-wrap" ref={searchWrapRef}>
-            <form className="search" onSubmit={(event) => event.preventDefault()}>
+            <form className="search" onSubmit={(event) => {
+              event.preventDefault()
+              openSelected()
+            }}>
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
@@ -171,8 +204,17 @@ function App() {
                 aria-controls="search-suggestions"
                 aria-autocomplete="list"
               />
-              <button type="submit">Найти</button>
+              <button type="submit" disabled={!canSearch}>Найти</button>
             </form>
+            {!canSearch && (
+              <p className="search-requirement" role="status">
+                {!hasQuery && selectedMarketplaces.length === 0
+                  ? 'Введите запрос и выберите хотя бы одну площадку.'
+                  : !hasQuery
+                    ? 'Введите запрос для поиска.'
+                    : 'Выберите хотя бы одну площадку.'}
+              </p>
+            )}
             {suggestionsOpen && suggestions.length > 0 && (
               <div className="search-suggestions" id="search-suggestions" role="listbox">
                 {suggestions.map((suggestion, index) => (
@@ -218,10 +260,27 @@ function App() {
                   {externalLabel[marketplace]}
                 </a>
               ))}
-              <button type="button" onClick={openSelected} disabled={!hasQuery || selectedMarketplaces.length === 0}>
+              <button type="button" onClick={() => openSelected()} disabled={!canSearch}>
                 Открыть все выбранные маркетплейсы
               </button>
             </div>
+            {blockedMarketplaces.length > 0 && (
+              <div className="popup-warning" role="alert">
+                <p>Браузер заблокировал часть вкладок. Разрешите всплывающие окна для этого сайта:</p>
+                <div>
+                  {blockedMarketplaces.map((marketplace) => (
+                    <a
+                      key={marketplace}
+                      href={searchUrls[marketplace](query.trim())}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Открыть {externalLabel[marketplace].replace('Искать ', '')}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="marketplaces" aria-label="Площадки">
