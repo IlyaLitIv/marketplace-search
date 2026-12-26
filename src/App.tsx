@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react'
 import type { Marketplace } from './data/searchProducts'
 import './App.css'
 
-const marketplaces: Marketplace[] = ['Wildberries', 'Ozon', 'Яндекс Маркет', 'DNS']
+const marketplaces: Marketplace[] = ['Wildberries', 'Ozon', 'Яндекс Маркет']
 const popularQueries = [
   'Наушники',
   'Смартфон',
@@ -17,14 +17,12 @@ const searchUrls: Record<Marketplace, (query: string) => string> = {
   Wildberries: (query) => `https://www.wildberries.ru/catalog/0/search.aspx?search=${encodeURIComponent(query)}`,
   Ozon: (query) => `https://www.ozon.ru/search/?text=${encodeURIComponent(query)}`,
   'Яндекс Маркет': (query) => `https://market.yandex.ru/search?text=${encodeURIComponent(query)}`,
-  DNS: (query) => `https://www.dns-shop.ru/search/?q=${encodeURIComponent(query)}`,
 }
 
 const marketplaceClass: Record<Marketplace, string> = {
   Wildberries: 'wildberries',
   Ozon: 'ozon',
   'Яндекс Маркет': 'yandex',
-  DNS: 'dns',
 }
 
 const historyKey = 'marketplace-search-history'
@@ -167,7 +165,6 @@ function App() {
     Wildberries: 'Искать на Wildberries',
     Ozon: 'Искать на Ozon',
     'Яндекс Маркет': 'Искать на Яндекс Маркете',
-    DNS: 'Искать в DNS',
   }
 
   return (
@@ -302,7 +299,7 @@ function App() {
           </div>
         </section>
 
-        <p className="disclaimer">Сервис не связан с маркетплейсами Wildberries, Ozon, Яндекс Маркет или DNS.</p>
+        <p className="disclaimer">Сервис не связан с маркетплейсами Wildberries, Ozon или Яндекс Маркет.</p>
       </main>
     </div>
   )

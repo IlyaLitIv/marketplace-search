@@ -236,7 +236,6 @@ h1 {
 .marketplace-button.wildberries.active .marketplace-dot { background: #c01cde; }
 .marketplace-button.ozon.active .marketplace-dot { background: #005bff; }
 .marketplace-button.yandex.active .marketplace-dot { background: #f7bd00; }
-.marketplace-button.dns.active .marketplace-dot { background: #ff6b00; }
 
 .catalog { padding-top: 42px; }
 
@@ -294,7 +293,6 @@ h1 {
 .product-market.wildberries { background: #a51bc2; }
 .product-market.ozon { background: #005bff; }
 .product-market.yandex { color: #29252f; background: #ffd84d; }
-.product-market.dns { background: #ef6500; }
 
 .example-badge {
   position: absolute;

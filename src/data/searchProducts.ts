@@ -1,4 +1,4 @@
-export type Marketplace = 'Wildberries' | 'Ozon' | 'Яндекс Маркет' | 'DNS'
+export type Marketplace = 'Wildberries' | 'Ozon' | 'Яндекс Маркет'
 
 export type Product = {
   id: number
@@ -19,9 +19,6 @@ const testProducts: Product[] = [
   { id: 7, title: 'Портативная колонка', marketplace: 'Яндекс Маркет', price: 2790, url: 'https://market.yandex.ru/', image: '🔊' },
   { id: 8, title: 'Электрический чайник', marketplace: 'Яндекс Маркет', price: 2390, url: 'https://market.yandex.ru/', image: '🫖' },
   { id: 9, title: 'Настольная лампа', marketplace: 'Яндекс Маркет', price: 1890, url: 'https://market.yandex.ru/', image: '🏮' },
-  { id: 10, title: 'Игровая мышь', marketplace: 'DNS', price: 2190, url: 'https://www.dns-shop.ru/', image: '🖱️' },
-  { id: 11, title: 'SSD накопитель 1 ТБ', marketplace: 'DNS', price: 6790, url: 'https://www.dns-shop.ru/', image: '💾' },
-  { id: 12, title: 'Монитор 27 дюймов', marketplace: 'DNS', price: 18990, url: 'https://www.dns-shop.ru/', image: '🖥️' },
 ]
 
 export async function searchProducts(query: string, marketplaces: Marketplace[]): Promise<Product[]> {
